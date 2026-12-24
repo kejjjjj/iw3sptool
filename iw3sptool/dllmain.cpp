@@ -6,7 +6,7 @@
 
 using namespace std::chrono_literals;
 
-#define USE_CONSOLE 1
+#define USE_CONSOLE 0
 
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD  ul_reason_for_call, [[maybe_unused]]LPVOID lpReserved)
 {

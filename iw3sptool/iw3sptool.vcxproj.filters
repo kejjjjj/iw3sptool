@@ -147,6 +147,9 @@
     <ClInclude Include="cm\cm_export.hpp">
       <Filter>Source Files\cm</Filter>
     </ClInclude>
+    <ClInclude Include="cm\cm_patch.hpp">
+      <Filter>Source Files\cm</Filter>
+    </ClInclude>
     <ClInclude Include="cm\cm_model.hpp">
       <Filter>Source Files\cm</Filter>
     </ClInclude>
@@ -189,10 +192,19 @@
     <ClInclude Include="cm\cm_renderer.hpp">
       <Filter>Source Files\cm</Filter>
     </ClInclude>
+    <ClInclude Include="r\r_window.hpp">
+      <Filter>Source Files\r</Filter>
+    </ClInclude>
     <ClInclude Include="r\r_debug.hpp">
       <Filter>Source Files\r</Filter>
     </ClInclude>
     <ClInclude Include="tas\tas.hpp">
+      <Filter>Source Files\tas</Filter>
+    </ClInclude>
+    <ClInclude Include="tas\tas_camera.hpp">
+      <Filter>Source Files\tas</Filter>
+    </ClInclude>
+    <ClInclude Include="tas\tas_timer.hpp">
       <Filter>Source Files\tas</Filter>
     </ClInclude>
     <ClInclude Include="tas\json_helpers.hpp">
@@ -202,6 +214,9 @@
       <Filter>Source Files\g</Filter>
     </ClInclude>
     <ClInclude Include="cg\cg_angles.hpp">
+      <Filter>Source Files\cg</Filter>
+    </ClInclude>
+    <ClInclude Include="cg\cg_cgaz.hpp">
       <Filter>Source Files\cg</Filter>
     </ClInclude>
   </ItemGroup>
@@ -269,6 +284,9 @@
     <ClCompile Include="cm\cm_export.cpp">
       <Filter>Source Files\cm</Filter>
     </ClCompile>
+    <ClCompile Include="cm\cm_patch.cpp">
+      <Filter>Source Files\cm</Filter>
+    </ClCompile>
     <ClCompile Include="cm\cm_model.cpp">
       <Filter>Source Files\cm</Filter>
     </ClCompile>
@@ -308,10 +326,19 @@
     <ClCompile Include="cm\cm_renderer.cpp">
       <Filter>Source Files\cm</Filter>
     </ClCompile>
+    <ClCompile Include="r\r_window.cpp">
+      <Filter>Source Files\r</Filter>
+    </ClCompile>
     <ClCompile Include="r\r_debug.cpp">
       <Filter>Source Files\r</Filter>
     </ClCompile>
     <ClCompile Include="tas\tas.cpp">
+      <Filter>Source Files\tas</Filter>
+    </ClCompile>
+    <ClCompile Include="tas\tas_camera.cpp">
+      <Filter>Source Files\tas</Filter>
+    </ClCompile>
+    <ClCompile Include="tas\tas_timer.cpp">
       <Filter>Source Files\tas</Filter>
     </ClCompile>
     <ClCompile Include="tas\json_helpers.cpp">
@@ -321,6 +348,9 @@
       <Filter>Source Files\g</Filter>
     </ClCompile>
     <ClCompile Include="cg\cg_angles.cpp">
+      <Filter>Source Files\cg</Filter>
+    </ClCompile>
+    <ClCompile Include="cg\cg_cgaz.cpp">
       <Filter>Source Files\cg</Filter>
     </ClCompile>
   </ItemGroup>

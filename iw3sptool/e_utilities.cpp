@@ -21,9 +21,6 @@ cmd_function_s* Cmd_AddCommand(const char* cmdname, void(__cdecl* function)())
 
     static int num_cmds = 0;
 
-    Com_Printf(CON_CHANNEL_CONSOLEONLY, "adding a new func command: %s\n", cmdname);
-    std::cout << "adding new func command: " << cmdname << '\n';
-
     auto* _cmd = &cmds[num_cmds++];
 
     __asm {

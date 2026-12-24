@@ -8,10 +8,15 @@
 #include "global_macros.hpp"
 #include "r/rb_endscene.hpp"
 
+#include <cmath>
 #include <ranges>
 #include <string>
 
 #define NUM_SIDES 128
+
+// the standing player. the angled sides of a brush see a capsule: its radius, and this much more up and down
+constexpr float PLAYER_RADIUS = 15.f;
+constexpr float PLAYER_CAPSULE_OFFSET = 20.f;
 
 SimplePlaneIntersection pts[1024];
 SimplePlaneIntersection* pts_results[1024];
@@ -112,9 +117,95 @@ std::unique_ptr<cm_geometry> CM_GetBrushPoints(const cbrush_t* brush, const fvec
 	} while (intersection < planeCount);
 
 	c_brush->num_verts = num_verts;
-	c_brush->create_corners();
+	c_brush->create_elevators(poly_col);
 
 	return std::move(CClipMap::m_pWipGeometry);
+}
+
+// true if a player next to this side of the AABB can have an origin that elevates. for a distance of 0 the game's sweep
+// (CM_TraceThroughBrush) says solid, but its test for a trace that doesn't move (CM_TestBoxInBrush) says free.
+static bool CM_CanElevateAtSide(const float side, const float sign)
+{
+	const float touch = side + sign * PLAYER_RADIUS;
+
+	// (the origin is a float: past a power of two its steps get bigger and might skip the distance of 0)
+	for (const float org : { std::nextafter(touch, -FLT_MAX), touch, std::nextafter(touch, FLT_MAX) }) {
+		const double sweep_dist = (static_cast<double>(org) - side) * sign - PLAYER_RADIUS;
+		const float bounds = org - sign * PLAYER_RADIUS;
+
+		if (sweep_dist <= 0.0 && (bounds - side) * sign >= 0.f)
+			return true;
+	}
+
+	return false;
+}
+// keeps the part of the polygon where dot(point, normal) <= dist. far from the world origin a float dot product is off by
+// more than the thinnest polygons are wide, so this uses doubles
+static std::vector<fvec3> CM_ClipPolygon(const std::vector<fvec3>& points, const fvec3& normal, const double dist)
+{
+	std::vector<fvec3> result;
+
+	const auto distance = [&](const fvec3& p) {
+		return static_cast<double>(p.x) * normal.x + static_cast<double>(p.y) * normal.y + static_cast<double>(p.z) * normal.z - dist;
+	};
+
+	for (const auto i : std::views::iota(0u, points.size())) {
+		const auto& a = points[i];
+		const auto& b = points[(i + 1) % points.size()];
+		const double da = distance(a);
+		const double db = distance(b);
+
+		if (da <= 0.0)
+			result.push_back(a);
+
+		if (da < 0.0 && db > 0.0 || da > 0.0 && db < 0.0)
+			result.push_back(a + (b - a) * static_cast<float>(da / (da - db)));
+	}
+
+	return result;
+}
+// PM_CorrectAllSolid lifts a player who touches the AABB of a brush, whether the brush has a face there or not. the
+// polygons show where the middle of the player has to be: on a box that's the whole face, on an angled brush only the
+// part near the corner that reaches the AABB.
+void cm_brush::create_elevators(const fvec3& col)
+{
+	float planes[NUM_SIDES][4]{};
+	const auto num_planes = BrushToPlanes(brush, planes);
+
+	for (const auto axis : { 0, 1 }) {
+		for (const float sign : { -1.f, 1.f }) {
+
+			const float side = sign < 0.f ? brush->mins[axis] : brush->maxs[axis];
+
+			if (!CM_CanElevateAtSide(side, sign))
+				continue;
+
+			std::vector<fvec3> points = {
+				{ brush->mins[0], brush->mins[1], brush->mins[2] },
+				{ brush->maxs[0], brush->maxs[1], brush->mins[2] },
+				{ brush->maxs[0], brush->maxs[1], brush->maxs[2] },
+				{ brush->mins[0], brush->mins[1], brush->maxs[2] }
+			};
+
+			for (auto& point : points)
+				point[axis] = side;
+
+			// the first 6 are the AABB. the player's center is a radius away from the side, so the planes are moved there
+			for (int i = 6; i < num_planes && !points.empty(); i++) {
+				const fvec3 normal = planes[i];
+				const double expand = PLAYER_RADIUS + std::fabs(normal.z) * PLAYER_CAPSULE_OFFSET - sign * PLAYER_RADIUS * normal[axis];
+
+				points = CM_ClipPolygon(points, normal, planes[i][3] + expand);
+			}
+
+			if (points.size() < 3)
+				continue;
+
+			fvec3 normal;
+			normal[axis] = sign;
+			elevators.push_back(cm_winding{ points, normal, col });
+		}
+	}
 }
 
 void CM_BuildAxialPlanes(float(*planes)[6][4], const cbrush_t* brush)

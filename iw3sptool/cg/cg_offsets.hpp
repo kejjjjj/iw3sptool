@@ -3,6 +3,7 @@
 #include "cg_local.hpp"
 
 inline DxGlobals* dx = (DxGlobals*)(0x01623F84);
+inline UiContext* uiContext = (UiContext*)(0x1290F50);
 inline CInput* input = (CInput*)(0x869534 - sizeof(usercmd_s) * 64);
 //inline Movement* move = (Movement*)(0x815EF8);
 inline playerState_s* ps_loc = (playerState_s*)(0xE0DA00);

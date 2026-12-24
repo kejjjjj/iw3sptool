@@ -32,6 +32,10 @@ enum cardinal_dir
 	W = 90		//Y+ 
 };
 
+float CG_ProjectionX(float angle, float fov);
+range_t CG_AnglesToRange(float start, float end, float yaw, float fov);
+void CG_FillAngleYaw(float start, float end, float yaw, float y, float h, float fov, const vec4_t color);
+
 float CG_SmoothAngle(const float src, const float target, float smoothingFactor) noexcept;
 
 void CL_SetPlayerAngles(usercmd_s* cmd, float* delta_angles, const fvec3& target);
@@ -56,3 +60,6 @@ axis_t CG_GetAxisBasedOnYaw(float yaw);
 float CG_GetNearestCardinalAngle();
 float CG_GetNearestCardinalAngle(float yaw);
 cardinal_dir CG_RoundAngleToCardinalDirection(const float a);
+
+float adjust_to_640(int X);
+float adjust_to_480(int Y);

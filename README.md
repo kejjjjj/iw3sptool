@@ -10,18 +10,22 @@
 - entity drawing
 - thirdperson
 - player movement modification
-- demo playback
+- strafing HUD and a strafebot
+- borderless window
 - Tool assisted speedrun
 
 ## Notes
 - Only for cod4 singleplayer patch 1.5
+- Demo playback isn't a part of this tool anymore, use [iw3sp_demofix](https://github.com/kejjjjj/iw3sp_demofix) for that
 
 ## Usage
 - The .asi file goes to the "miles" folder located in the cod4 root directory
 - All commands start with the following prefixes:
     - cm_ (clip map)
     - pm_ (player movement)
+    - tas_ (tool assisted speedrun)
     - cg_thirdPerson
+    - r_borderless
 - cm_showCollisionFilter expects the name of a material (e.g. "clip") and using it without an argument will clear the render queue
 - cm_showEntities expects the name of a classname (e.g. "trigger_multiple") and using it without an argument will clear the render queue
 - you can include multiple arguments on cm_showCollisionFilter and cm_showEntities by using a space-separated list, (e.g. "clip caulk mantle")
@@ -33,18 +37,91 @@
 
 ![image](https://github.com/kejjjjj/iw3sptool/assets/108032666/75698826-97fb-4777-9cd7-b3da8009faf4)
 
+## Commands
 
+The settings marked with * go back to their default value when the game is closed.
 
+### Collision and entities
+
+| Command | Description |
+| --- | --- |
+| `cm_showCollisionFilter <materials>` | Show the brushes and terrain that use these materials |
+| `cm_showEntities <classnames>` | Show the entities that have these classnames |
+| `cm_mapexport` | Export the level to `cod4root\map_source\kej\<mapname>.map`: brushes, terrain patches, entities (triggers, spawners...), dynamic entities and static models |
+| `cm_showCollision` | 0 = disabled, 1 = brushes, 2 = terrain, 3 = both |
+| `cm_showCollisionPolyType` | 0 = edges, 1 = polygons, 2 = both |
+| `cm_showCollisionPolyAlpha` | Transparency of the polygons (0 - 1) |
+| `cm_showCollisionDist` | Maximum drawing distance |
+| `cm_showCollisionDepthTest` | 0 = also show the surfaces that are behind walls |
+| `cm_ignoreNonColliding` | Hide the surfaces that don't have collision |
+| `cm_onlyBounces` * | Only show the surfaces that can be bounced |
+| `cm_onlyElevators` * | Only show the sides of brushes where a standing player can elevate |
+| `cm_entityInfo` | Show the fields of the entities selected with cm_showEntities. 1 = the most important ones, 2 = everything |
+| `cm_disableTriggers` * | Triggers don't do anything |
+| `cm_radiation_radius_scale` | Size of the actual radiation zone within the radius of the trigger |
+
+### Player
+
+| Command | Description |
+| --- | --- |
+| `pm_coordinates` | Show the position and view angles |
+| `pm_velocity` | Show the velocity |
+| `pm_debug` | Show how many vertices and indices the collision drawing uses |
+| `pm_bounceFix` * | Bounce more than once |
+| `pm_multiplayer` * | FPS affects the movement the same way as it does in multiplayer |
+| `pm_disableEntityCollision` * | Move through friendlies and enemies. Doors and script clips stay solid |
+
+### View
+
+| Command | Description |
+| --- | --- |
+| `cg_thirdPerson` * | Third person view |
+| `cg_thirdPersonAngle` * | Angle of the third person camera |
+| `cg_thirdPersonRange` * | Distance of the third person camera |
+| `r_borderless` | Borderless window at the monitor's native resolution. Needs `r_fullscreen 0` and a `vid_restart` |
+
+### Strafing
+
+| Command | Description |
+| --- | --- |
+| `tas_cgaz` | Strafing HUD. The bar above the crosshair shows how much speed you gain (right) or lose (left). In the bar below it, green is where you accelerate, yellow is turning more than what's optimal and grey doesn't accelerate. The lowest bar shows the world axes |
+| `tas_strafebot` | Strafebot for normal gameplay. 1 = with any strafe keys, 2 = only with W+A and W+D |
+| `tas_strafebotFps` | The strafebot also changes com_maxfps in the air to whatever gains the most speed. Matters the most with pm_multiplayer |
+| `tas_strafebotMinMsec`, `tas_strafebotMaxMsec` | The shortest and longest frame in milliseconds that tas_strafebotFps can use |
+
+### TAS playback
+
+| Command | Description |
+| --- | --- |
+| `tas_load <script_name>` | Load a script and predict its path |
+| `tas_start` | Play the loaded script |
+| `tas_showPrediction` | Show the predicted path. It's inaccurate if something else moves the player (e.g. the RPG) |
+| `tas_timer` | 1 = show the time since the first input, 2 = also list the triggers that the player activates |
+| `tas_timerEnd <targetname>` | The trigger that stops the timer. If this is empty, the timer stops when the level ends |
+| `tas_velocity` | Show the horizontal velocity during the playback |
+| `tas_cameraSmoothing <ms>` | The camera shows where the player goes instead of every turn of the strafebot. Higher is calmer, 0 = the player's own view. This only changes the picture |
+| `tas_cameraPitch <degrees>` | How much this camera looks down at least, so that you can see what's below the player. 0 = same as the script |
 
 # TAS Script Tutorial
 
-TAS scripts are saved as .json files  under `cod4root\iw3sptool\tas`
+TAS scripts are saved as .json files under `cod4root\iw3sptool\tas`
 
-### Commands
-- tas_load <script_name>
-- tas_start
-- tas_showPrediction
-- tas_strafebot
+1. Load a level and use `tas_load <script_name>` (without the .json)
+2. Use `tas_start`. The script starts when the player stands still, and it stands still for the first 0.7 seconds
+3. Press any of the movement keys to stop the script
+
+Use `pm_disableEntityCollision 1` if friendlies or enemies get in the way.
+
+## Example scripts
+
+These are in the [examples](examples) folder. Copy them to `cod4root\iw3sptool\tas` to use them. The comments at the top of each file tell what has to be done before the run.
+
+| Script | Description |
+| --- | --- |
+| [armada_29s](examples/armada_29s.json) | Charlie Don't Surf in 0:29.971. Edge slides, bounces, elevators and single long frames |
+| [armada_rpg](examples/armada_rpg.json) | Charlie Don't Surf in 0:34.340. Picks up an RPG and uses it for a rocket jump. Needs a save where the RPG is in the right place |
+
+There is a small script at the [end of this tutorial](#9-complete-example).
 
 A TAS script is made up of a starting state and a list of **segments**. Each segment describes what the player does for a specific amount of time.
 
@@ -173,7 +250,7 @@ Buttons are specified as an array:
 
 Multiple buttons can be held at the same time.
 
-Common buttons include:
+The buttons are:
 
 | Button            | Description     |
 | ----------------- | --------------- |
@@ -193,6 +270,9 @@ Common buttons include:
 | `steady_aim`      | Steady aim      |
 | `frag`            | Frag grenade    |
 | `special_grenade` | Special grenade |
+| `crouch_hold`     | Hold crouch     |
+| `prone_hold`      | Hold prone      |
+| `no_input`        | No input        |
 
 An empty array means no buttons are pressed:
 
@@ -221,7 +301,7 @@ The three values are:
 
 ## Absolute angles
 
-`absolute` moves the view toward a specific angle:
+`absolute` sets the view to a specific angle right away:
 
 ```json
 {
@@ -247,7 +327,7 @@ The three values are:
 }
 ```
 
-This turns the view 90 degrees horizontally from its current direction.
+This turns the view 90 degrees horizontally from its current direction. The turn is spread evenly over the duration of the segment.
 
 ## Strafebot
 
@@ -255,7 +335,7 @@ The strafebot is enabled through the angle type:
 
 ```json
 "angle": {
-    "type": "strafebot",
+    "type": "strafebot"
 }
 ```
 
@@ -306,6 +386,8 @@ You can use another rate when necessary:
 ```json
 "fps": 125
 ```
+
+Every command lasts `1000 / fps` milliseconds (rounded down), so use durations that are a multiple of that. The rest of the duration is ignored.
 
 ---
 
@@ -365,7 +447,7 @@ Both can be specified together:
 
 If they aren't specified, the current weapon and off-hand weapon are preserved.
 
-Use the weapon names recognized by the game.
+Use the weapon names recognized by the game. The player needs to have the weapon. Note that the RPGs dropped by enemies are called `rpg_player` and not `rpg`.
 
 ---
 
@@ -425,4 +507,16 @@ Use the weapon names recognized by the game.
         }
     ]
 }
+```
+
+# Building
+
+- Visual Studio 2026 (v145 toolset). Build `Release | x86`
+- [DirectX SDK (June 2010)](https://www.microsoft.com/en-us/download/details.aspx?id=6812)
+- iw3sptool.asi goes to the `Release` folder. To build it straight into the game, set `CoD4Dir` to the cod4 root directory in `iw3sptool\iw3sptool.vcxproj.user`:
+
+```xml
+<PropertyGroup>
+  <CoD4Dir>C:\Games\Call of Duty 4</CoD4Dir>
+</PropertyGroup>
 ```

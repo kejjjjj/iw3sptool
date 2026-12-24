@@ -58,7 +58,9 @@ static void CG_DrawDebug(float& y)
 
 	y += 40.f;
 }
-
+#include "cg/cg_angles.hpp"
+#include "cg/cg_cgaz.hpp"
+#include "tas/tas_timer.hpp"
 void CG_DrawActive()
 {
 	static dvar_s* cm_entityInfo = Dvar_FindMalleableVar("cm_entityInfo");
@@ -90,6 +92,9 @@ void CG_DrawActive()
 
 	}
 
+	CG_DrawCGaz();
+	TAS::Timer::Draw();
+	TAS::Timer::DrawVelocity();
 
 	return hooktable::find<void>(HOOK_PREFIX(__func__))->call();
 

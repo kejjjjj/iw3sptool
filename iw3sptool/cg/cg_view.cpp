@@ -10,14 +10,28 @@
 #include "com/com_vector.hpp"
 #include "global_macros.hpp"
 #include "r/rb_endscene.hpp"
+#include "tas/tas_camera.hpp"
 
 void CG_OffsetFirstPersonView(cg_s* _cgs)
 {
+	TAS::Camera::Apply(_cgs);
+
 	if (Dvar_FindMalleableVar("cg_thirdPerson")->current.enabled)
 		return;
 
 	return hooktable::find<void, cg_s*>(HOOK_PREFIX(__func__))->call(_cgs);
 
+}
+// the gun sways when the player turns. it should only do that when the camera does
+void CG_AddViewWeapon(int localClientNum)
+{
+	TAS::Camera::LendAngles angles;
+	hooktable::find<void, int>(HOOK_PREFIX(__func__))->call(localClientNum);
+}
+void CG_DrawGrenadeIndicators(int localClientNum)
+{
+	TAS::Camera::LendAngles angles;
+	hooktable::find<void, int>(HOOK_PREFIX(__func__))->call(localClientNum);
 }
 __declspec(naked) void CG_OffsetThirdPersonViewASM()
 {
@@ -115,15 +129,5 @@ void RB_RenderPlayerHitboxes()
 	auto v = CM_CreateHitbox(mins, maxs);
 
 	CM_DrawCollisionEdges(v, vec4_t{1,1,0,0.7f}, true);
-
-}
-
-void CG_UpdateViewWeaponAnim()
-{
-
-	if (*(bool*)0x85BC80)
-		return;
-
-	return hooktable::find<void>(HOOK_PREFIX(__func__))->call();
 
 }

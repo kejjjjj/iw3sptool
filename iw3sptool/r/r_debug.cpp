@@ -75,7 +75,6 @@ void R_AddDebugPolygon(const std::vector<fvec3>& pts, const float* color)
 	debugGlobalsEntry->polyLimit = 512 << 7;
 	debugGlobalsEntry->vertLimit = 4096 << 5;
 	if (pointCount + debugGlobalsEntry->vertCount > debugGlobalsEntry->vertLimit || (polyLimit = debugGlobalsEntry->polyLimit, debugGlobalsEntry->polyCount + 1 > polyLimit)) {
-		Com_Printf("Bye!\n");
 		return LeaveCriticalSection((LPCRITICAL_SECTION)0x13DDE88);
 	}
 	

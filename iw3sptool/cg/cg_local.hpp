@@ -1466,12 +1466,12 @@ struct pml_t
 	int msec;
 	int walking;
 	int groundPlane;
-	int almostGroundPlane;
-	trace_t groundTrace;
+	trace_t groundTrace; // multiplayer has almostGroundPlane before this, singleplayer doesn't
 	float impactSpeed;
 	float previous_origin[3];
 	float previous_velocity[3];
 };
+static_assert(sizeof(pml_t) == 0x7C);
 struct pmove_t
 {
 	// state (in / out)

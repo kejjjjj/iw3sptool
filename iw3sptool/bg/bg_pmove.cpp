@@ -6,13 +6,27 @@
 #include "com/com_vector.hpp"
 #include "cg/cg_offsets.hpp"
 #include "cl/cl_main.hpp"
+#include "tas/playerstate_trace.hpp"
 
 #include <cmath>
 #include <unordered_map>
-#include <print>
+
+// pm_disableEntityCollision: let the player move through AI. These are the contents of characters
+// (living AI are CONTENTS_MOVEABLE, not CONTENTS_MONSTER), and the same bits PmoveSingle drops for a dead
+// player or one who is stuck in a character. Script brushmodels (doors, clips) are solid and still collide.
+// The callers fill in tracemask again before every move, so turning the dvar off needs no cleanup.
+static void PM_IgnoreEntities(pmove_t* pm)
+{
+	static dvar_s* pm_disableEntityCollision = Dvar_FindMalleableVar("pm_disableEntityCollision");
+
+	if (pm_disableEntityCollision->current.enabled)
+		pm->tracemask &= ~(CONTENTS_MONSTER | CONTENTS_MOVEABLE | 0x8000); // 0x8000 = makeFakeAI models
+}
 
 void Pmove(pmove_t* pm)
 {
+	PM_IgnoreEntities(pm);
+
 	playerState_s* ps = pm->ps;
 	int pm_flags = pm->ps->pm_flags;
 
@@ -68,7 +82,9 @@ void Pmove(pmove_t* pm)
 			}
 		}
 
+		const int before = ps->commandTime;
 		engine_call<void>(0x5BCBB0, pm);
+		TAS::Trace::Capture(ps, pm->cmd, before);
 		memcpy(&pm->oldcmd, &pm->cmd, sizeof(pm->oldcmd));
 	}
 		
@@ -175,39 +191,6 @@ float CG_GetPlayerHitboxHeight(playerState_s* ps)
 	return maxs;
 }
 
-void PM_SprintFix(playerState_s* ps, pmove_t* pm)
-{
-	 dvar_s* pm_fixed = Dvar_FindMalleableVar("pm_fixed");
-
-	//fixes a sprint bug when you can't reach target fps with pm_fixed
-
-	if (pm_fixed->current.enabled == false) {
-
-		__asm {
-			mov ecx, pm;
-			mov eax, ps;
-			mov esi, 0x5B7890;
-			call esi;
-		}
-
-	}else
-		ps->sprintState.sprintButtonUpRequired = 1;
-}
-__declspec(naked) void PM_SprintFixASM()
-{
-	__asm
-	{
-		push ebp;
-		push edi;
-		call PM_SprintFix;
-		add esp, 0x8;
-		pop edi;
-		pop esi;
-		pop ebp;
-		pop ebx;
-		retn;
-	}
-}
 
  void PM_UpdatePlayerWalkingFlag_(pmove_t* pm) {
 	__asm
@@ -391,24 +374,26 @@ bool Mantle_FindMantleSurface(pmove_t* pm, trace_t* trace, float* normal, float*
 			traced = normal[1] * angles[1] + *normal * angles[0] + normal[2] * angles[2];
 			if (mantle_check_angle->current.value >= acos(traced) * 57.2957763671875)
 			{
-				//Com_Printf(CON_CHANNEL_SUBTITLE, "Mantle range!\n");
 				result = 1;
 			}
 			else
 			{
-				Com_Printf(CON_CHANNEL_CONSOLEONLY, "Mantle Failed: Player is not facing mantle surface\n");
+				if (mantle_debug->current.enabled)
+					Com_Printf(CON_CHANNEL_CONSOLEONLY, "Mantle Failed: Player is not facing mantle surface\n");
 				result = 0;
 			}
 		}
 		else
 		{
-			Com_Printf(CON_CHANNEL_CONSOLEONLY, "Mantle Failed: Mantle surface has vertical normal\n");
+			if (mantle_debug->current.enabled)
+				Com_Printf(CON_CHANNEL_CONSOLEONLY, "Mantle Failed: Mantle surface has vertical normal\n");
 			result = 0;
 		}
 	}
 	else
 	{
-		Com_Printf(CON_CHANNEL_CONSOLEONLY, "Mantle Failed: No mantle surface with MANTLE_ON or MANTLE_OVER found\n");
+		if (mantle_debug->current.enabled)
+			Com_Printf(CON_CHANNEL_CONSOLEONLY, "Mantle Failed: No mantle surface with MANTLE_ON or MANTLE_OVER found\n");
 		result = 0;
 	}
 
@@ -482,9 +467,6 @@ void Mantle_Check(pmove_t* pm, pml_t* pml) {
 						if (!result)
 							result = Mantle_CheckLedge(&mantle, pm, 20.f);
 					}
-					//if (result) {
-					//	Com_Printf(CON_CHANNEL_SUBTITLE, "very good!\n");
-					//}
 				}
 
 			}
@@ -496,6 +478,8 @@ void Mantle_Check(pmove_t* pm, pml_t* pml) {
 	return;
 }
 void SimulatePmove(pmove_t* pm) {
+
+	PM_IgnoreEntities(pm);
 	playerState_s* ps = pm->ps;
 
 	if (ps->pm_flags & PMF_FROZEN)
@@ -547,11 +531,13 @@ void SimulatePmove(pmove_t* pm) {
 		pm->oldcmd = pm->cmd;
 	}
 }
-void SimulatePmoveSingle(pmove_t* pm) {
-	
-	pml_t pml{};
+// PmoveSingle up to the movement itself (PM_LadderMove / PM_WalkMove / PM_AirMove).
+// pml must be zeroed by the caller. Returns false when the player is mantling (no normal move follows).
+// Also used by TAS::Player::GetOptYaw to get the exact state the move functions will see.
+bool SimulatePmoveSetup(pmove_t* pm, pml_t* pml_out) {
+
+	pml_t& pml = *pml_out;
 	playerState_s* ps = pm->ps;
-	static dvar_s* mantle_enable = Dvar_FindMalleableVar("mantle_enable");
 
 	if ((pm->ps->pm_flags & PMF_MELEE_CHARGE) != 0)
 		pm->cmd.forwardmove = 127;
@@ -675,7 +661,25 @@ void SimulatePmoveSingle(pmove_t* pm) {
 
 	Mantle_Check(pm, &pml);
 
-	if ((ps->pm_flags & PMF_MANTLE) != 0) {
+	if ((ps->pm_flags & PMF_MANTLE) != 0)
+		return false;
+
+	PM_UpdatePronePitch_(pm, &pml);
+	PM_DropTimers(ps, &pml);
+	//if ( ps->pm_type >= PM_DEAD && pml.walking )
+		//PM_DeadMove(ps);
+	PM_CheckLadderMove_(pm, &pml);
+
+	return true;
+}
+
+void SimulatePmoveSingle(pmove_t* pm) {
+
+	pml_t pml{};
+	playerState_s* ps = pm->ps;
+	static dvar_s* mantle_enable = Dvar_FindMalleableVar("mantle_enable");
+
+	if (!SimulatePmoveSetup(pm, &pml)) {
 
 		if ((ps->pm_flags & PMF_LADDER) != 0)
 			ps->pm_flags = ps->pm_flags & 0xFFFFFFF7 | PMF_LADDER_FALL;
@@ -695,14 +699,6 @@ void SimulatePmoveSingle(pmove_t* pm) {
 	}
 	else {
 
-
-
-		PM_UpdatePronePitch_(pm, &pml);
-		PM_DropTimers(ps, &pml);
-		//if ( ps->pm_type >= PM_DEAD && pml.walking )
-			//PM_DeadMove(ps);
-		PM_CheckLadderMove_(pm, &pml);
-
 		if ((ps->pm_flags & PMF_LADDER) != 0)
 		{
 			PM_LadderMove_(pm, &pml);
@@ -719,6 +715,7 @@ void SimulatePmoveSingle(pmove_t* pm) {
 		PM_Footsteps_(pm, &pml);
 		PM_Weapon_(pm, &pml);
 		PM_FoliageSnd_(pm);
+		PM_FoliageSnd(pm); // what PmoveSingleASM adds to the real PmoveSingle: pm_bounceFix and pm_multiplayer's Sys_SnapVector
 		PM_OverBounce(pm, &pml);
 		//Sys_SnapVector(pm->ps->velocity); //Sys_SnapVector | not called in singleplayer
 	}

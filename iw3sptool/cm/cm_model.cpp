@@ -7,7 +7,7 @@
 #include <fstream>
 #include <iomanip>
 
-void CM_AddModel(GfxStaticModelDrawInst* model)
+cm_model CM_MakeModel(GfxStaticModelDrawInst* model)
 {
 	cm_model xmodel;
 
@@ -16,7 +16,7 @@ void CM_AddModel(GfxStaticModelDrawInst* model)
 	xmodel.angles = AxisToAngles(model->placement.axis);
 	xmodel.name = model->model->name;
 
-	CClipMap::Insert(std::make_unique<cm_model>(xmodel));
+	return xmodel;
 }
 
 int cm_model::map_export(std::ofstream& o, int index) const

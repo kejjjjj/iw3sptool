@@ -83,7 +83,6 @@ struct cm_winding
 	fvec3 normals;
 	vec4_t color;
 	bool is_bounce = {};
-	bool is_elevator = {};
 
 private:
 
@@ -142,7 +141,6 @@ struct cm_geometry
 {
 	virtual ~cm_geometry() = default;
 	virtual cm_geomtype type() const noexcept = 0;
-	virtual int map_export(std::ofstream& o, int index) const = 0;
 	virtual void render2d() { return; }
 
 	[[nodiscard]] virtual bool RB_MakeInteriorsRenderable([[maybe_unused]]const cm_renderinfo& info) const { return false; }
@@ -167,7 +165,7 @@ struct cm_brush : public cm_geometry
 
 	cm_geomtype type() const noexcept override { return cm_geomtype::brush; }
 
-	void create_corners();
+	void create_elevators(const fvec3& col);
 
 	[[nodiscard]] bool RB_MakeInteriorsRenderable(const cm_renderinfo& info) const override;
 	[[nodiscard]] bool RB_MakeOutlinesRenderable(const cm_renderinfo& info, int& nverts) const override;
@@ -176,18 +174,17 @@ struct cm_brush : public cm_geometry
 	friend void __cdecl adjacency_winding(adjacencyWinding_t* w, float* points, vec3_t normal, unsigned int i0, unsigned int i1, unsigned int i2);
 	friend std::unique_ptr<cm_geometry> CM_GetBrushPoints(const cbrush_t* brush, const fvec3& poly_col);
 
+	// offset is added to all points, because the brushes of submodels are relative to the origin of the entity
+	int map_export(std::ofstream& o, int index, const fvec3& offset) const;
+	[[nodiscard]] size_t num_planes() const noexcept { return triangles.size(); }
+
 	cbrush_t* brush = {};
 
-protected:
-	int map_export(std::ofstream& o, int index) const override;
 private:
 
 	std::vector<cm_winding> windings; //used for rendering
+	std::vector<cm_winding> elevators; //used for rendering with cm_onlyElevators
 	std::vector<cm_triangle> triangles; //used for exporting
-
-	struct ele_corner { fvec3 mins; fvec3 maxs; };
-
-	std::vector<const cm_winding*> corners;
 
 };
 
@@ -210,10 +207,6 @@ struct cm_terrain : public cm_geometry
 
 	friend void CM_AdvanceAabbTree(cm_terrain& terrain, const CollisionAabbTree* aabbTree, const std::unordered_set<std::string>& filters, const float* color);
 
-protected:
-	[[nodiscard]] int map_export(std::ofstream& o, int index) const override;
-	[[nodiscard]] int map_export_triangle(std::ofstream& o, const cm_triangle& tri, int index) const;
-
 private:
 	const cLeaf_t* leaf = 0;
 	std::vector<cm_triangle> tris;
@@ -226,7 +219,7 @@ struct cm_model : public cm_geometry
 {
 	~cm_model() = default;
 
-	int map_export(std::ofstream& o, int index) const override;
+	int map_export(std::ofstream& o, int index) const;
 
 	const char* name = {};
 	fvec3 origin;
@@ -325,5 +318,4 @@ private:
 	static bool m_bRePopulate;
 };
 
-void CM_LoadMap();
 bool CM_IsMatchingFilter(const std::unordered_set<std::string>& filters, const char* material);

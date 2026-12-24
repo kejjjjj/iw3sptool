@@ -1,7 +1,6 @@
 #include "cg/cg_offsets.hpp"
 #include "cm/cm_entity.hpp"
 #include "cm_brush.hpp"
-#include "cm_model.hpp"
 #include "cm_renderer.hpp"
 #include "cm_terrain.hpp"
 #include "cm_typedefs.hpp"
@@ -21,7 +20,6 @@ std::mutex CClipMap::mtx;
 cm_winding::cm_winding(const std::vector<fvec3>& p, const fvec3& normal, const fvec3& col) : points(p), normals(normal)
 {
 	is_bounce = normal[2] >= 0.3f && normal[2] <= 0.7f;
-	is_elevator = std::fabs(normal[0]) == 1.f || std::fabs(normal[1]) == 1.f;
 	normals = normal;
 	VectorCopy(col, color);
 
@@ -35,34 +33,20 @@ cm_winding::cm_winding(const std::vector<fvec3>& p, const fvec3& normal, const f
 	maxs = get_maxs();
 }
 
-void cm_brush::create_corners()
+int cm_brush::map_export(std::ofstream& o, int index, const fvec3& offset) const
 {
-	//get all ele surfaces
-	std::vector<const cm_winding*> ele_windings;
-
-	std::for_each(windings.begin(), windings.end(), [&ele_windings](const cm_winding& w)
-		{
-			const bool is_elevator = std::fabs(w.normals[0]) == 1.f || std::fabs(w.normals[1]) == 1.f;
-			if (w.normals[2] == 0.f && !is_elevator)
-				ele_windings.push_back(&w);
-		});
-
-	corners = ele_windings;
-
-}
-int cm_brush::map_export(std::ofstream& o, int index) const
-{
-	std::vector<cm_triangle> new_points = triangles;
-
 	o << "// brush " << index << '\n';
 	o << "{\n";
 
-	for (auto& tri : new_points)
+	for (const auto& tri : triangles)
 	{
+		const fvec3 a = tri.a + offset;
+		const fvec3 b = tri.b + offset;
+		const fvec3 c = tri.c + offset;
 
-		o << std::format(" ( {} {} {} )", tri.a.x, tri.a.y, tri.a.z);
-		o << std::format(" ( {} {} {} )", tri.b.x, tri.b.y, tri.b.z);
-		o << std::format(" ( {} {} {} )", tri.c.x, tri.c.y, tri.c.z);
+		o << std::format(" ( {} {} {} )", a.x, a.y, a.z);
+		o << std::format(" ( {} {} {} )", b.x, b.y, b.z);
+		o << std::format(" ( {} {} {} )", c.x, c.y, c.z);
 
 		std::string material = tri.material == nullptr ? "caulk" : tri.material;
 
@@ -88,15 +72,14 @@ bool cm_brush::RB_MakeInteriorsRenderable(const cm_renderinfo& info) const
 		return false;
 
 	bool state = false;
-	for (const auto& w : windings) {
+	for (const auto& w : info.only_elevators ? elevators : windings) {
 
-		if (RB_CheckTessOverflow(num_verts, 3 * (num_verts - 2)))
+		const auto points = static_cast<int>(w.points.size());
+
+		if (RB_CheckTessOverflow(points, 3 * (points - 2)))
 			RB_TessOverflow(true, info.depth_test);
 
 		if (info.only_bounces && w.is_bounce == false)
-			continue;
-
-		if (info.only_elevators && w.is_elevator == false)
 			continue;
 
 		vec4_t c = { 0,1,0, info.alpha };
@@ -142,12 +125,9 @@ bool cm_brush::RB_MakeOutlinesRenderable(const cm_renderinfo& info, int& nverts)
 
 
 
-	for (const auto& w : windings) {
+	for (const auto& w : info.only_elevators ? elevators : windings) {
 
 		if (info.only_bounces && w.is_bounce == false)
-			continue;
-
-		if (info.only_elevators && w.is_elevator == false)
 			continue;
 
 		vec4_t c = { w.color[0],w.color[1],w.color[2],info.alpha};
@@ -169,37 +149,6 @@ bool cm_brush::RB_MakeOutlinesRenderable(const cm_renderinfo& info, int& nverts)
 	}
 
 	return true;
-}
-int cm_terrain::map_export(std::ofstream& o, int index) const
-{
-	for (auto& tri : tris)
-		index = map_export_triangle(o, tri, index);
-
-	return index;
-
-}
-int cm_terrain::map_export_triangle(std::ofstream& o, const cm_triangle& tri, int index) const
-{
-	o << "// brush " << index << '\n';
-	o << " {\n";
-	o << "  mesh\n";
-	o << "  {\n";
-	o << "   " << material << '\n';
-	o << "   lightmap_gray\n";
-	o << "   smoothing smoothing_hard\n";
-	o << "   2 2 16 8\n";
-	o << "   (\n";
-	o << "    v " << std::format("{} {} {} t -5760 5824 -46 54\n", tri.a.x, tri.a.y, tri.a.z);
-	o << "    v " << std::format("{} {} {} t -5760 5824 -46 54\n", tri.b.x, tri.b.y, tri.b.z);
-	o << "   )\n";
-	o << "   (\n";
-	o << "    v " << std::format("{} {} {} t -5760 5824 -46 54\n", tri.c.x, tri.c.y, tri.c.z);
-	o << "    v " << std::format("{} {} {} t -5760 5824 -46 54\n", tri.c.x, tri.c.y, tri.c.z);
-	o << "   )\n";
-	o << "  }\n";
-	o << " }\n";
-
-	return ++index;
 }
 void cm_terrain::render2d()
 {
@@ -440,19 +389,4 @@ bool CM_IsMatchingFilter(const std::unordered_set<std::string>& filters, const c
 	}
 
 	return false;
-}
-
-void CM_LoadMap()
-{
-	CClipMap::ClearThreadSafe();
-
-	std::unique_lock<std::mutex> lock(CClipMap::GetLock());
-
-	for (unsigned short i = 0; i < cm->numBrushes; i++)
-		CM_LoadBrushWindingsToClipMap(&cm->brushes[i]);
-
-	CM_DiscoverTerrain({ "all" });
-
-	for (unsigned int i = 0; i < gfxWorld->dpvs.smodelCount; i++)
-		CM_AddModel(&gfxWorld->dpvs.smodelDrawInsts[i]);
 }

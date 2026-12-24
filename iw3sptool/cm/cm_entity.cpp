@@ -260,9 +260,11 @@ void CBrushModel::CBrush::OnPositionChanged(const fvec3& newOrigin, const fvec3 
 {
 	m_oCurrentGeometry = m_oOriginalGeometry;
 
-	for (auto& winding : m_oCurrentGeometry.windings) {
-		for (auto& point : winding.points) {
-			point = VectorRotate(point + newOrigin, newAngles, m_oCurrentGeometry.origin);
+	for (auto* windings : { &m_oCurrentGeometry.windings, &m_oCurrentGeometry.elevators }) {
+		for (auto& winding : *windings) {
+			for (auto& point : winding.points) {
+				point = VectorRotate(point + newOrigin, newAngles, m_oCurrentGeometry.origin);
+			}
 		}
 	}
 

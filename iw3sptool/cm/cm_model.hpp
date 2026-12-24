@@ -1,5 +1,6 @@
 #pragma once
 
 #include "cg/cg_local.hpp"
+#include "cm_typedefs.hpp"
 
-void CM_AddModel(GfxStaticModelDrawInst* model);
+[[nodiscard]] cm_model CM_MakeModel(GfxStaticModelDrawInst* model);

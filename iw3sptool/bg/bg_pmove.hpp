@@ -6,7 +6,6 @@ void Pmove(pmove_t* pm);
 void PmoveSingleASM();
 void PM_FoliageSnd(pmove_t* pm);
 
-void PM_SprintFixASM();
 
 void PM_OverBounce(pmove_t* pm, pml_t* pml);
 
@@ -43,4 +42,5 @@ inline void (*PmoveSingle_fnc)(pmove_t* pm) = (void(__cdecl*)(pmove_t*))0x5BCBB0
 void Mantle_Check(pmove_t* pm, pml_t* pml);
 
 void SimulatePmove(pmove_t* pm);
+bool SimulatePmoveSetup(pmove_t* pm, pml_t* pml);
 void SimulatePmoveSingle(pmove_t* pm);

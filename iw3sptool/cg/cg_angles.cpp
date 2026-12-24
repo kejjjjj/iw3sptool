@@ -2,7 +2,61 @@
 #include "cg_local.hpp"
 #include "cg_offsets.hpp"
 #include "com/com_vector.hpp"
+#include <r/r_drawtools.hpp>
 
+
+float CG_ProjectionX(float angle, float /*fov*/)
+{
+	const float screenWidth = static_cast<float>(cgs->refdef.width);
+	const float tanHalfFovX = cgs->refdef.tanHalfFovX;   // the renderer's real horizontal fov
+	const float halfFovX = std::atan(tanHalfFovX);
+
+	if (angle >= halfFovX)
+		return 0.f;
+	if (angle <= -halfFovX)
+		return screenWidth;
+
+	return screenWidth / 2.f * (1.f - std::tan(angle) / tanHalfFovX);
+}
+range_t CG_AnglesToRange(float start, float end, float yaw, float fov)
+{
+	start = DEG2RAD(start);
+	end = DEG2RAD(end);
+	yaw = DEG2RAD(yaw);
+	fov = (fov);
+	if (fabsf(end - start) > 2 * (float)M_PI)
+	{
+		return range_t{ 0, float(cgs->refdef.width), false };
+	}
+
+	bool split = end > start;
+	start = AngleNormalizePI(start - yaw);
+	end = AngleNormalizePI(end - yaw);
+
+	if (end > start)
+	{
+		split = !split;
+		std::swap(start, end);
+	}
+
+	return range_t{ CG_ProjectionX(start, fov), CG_ProjectionX(end, fov), split };
+
+}
+void CG_FillAngleYaw(float start, float end, float yaw, float y, float h, float fov, const vec4_t color)
+{
+	if (start == end)
+		return;
+
+	const range_t range = CG_AnglesToRange(start, end, yaw, fov);   // already in pixels
+	const float width = static_cast<float>(cgs->refdef.width);
+
+	if (!range.split)
+		R_DrawRect("white", range.x1, y, range.x2 - range.x1, h, color);
+	else {
+		R_DrawRect("white", 0.f, y, range.x1, h, color);
+		R_DrawRect("white", range.x2, y, width - range.x2, h, color);
+	}
+}
 float CG_SmoothAngle(const float src, const float dst, float smoothingFactor) noexcept {
 
 	smoothingFactor = 1.f - std::max(0.f, std::min(1.f, smoothingFactor));
@@ -119,4 +173,14 @@ float AngularDistance(float value1, float value2) {
 		diff += 360;
 	}
 	return std::abs(diff);
+}
+float adjust_to_640(int X) {
+	auto real_w = cgs->refdef.width;
+	auto scaleX = real_w / 640.f;
+	return X * scaleX;
+}
+float adjust_to_480(int Y) {
+	auto real_h = cgs->refdef.height;
+	auto scaleY = real_h / 480.f;
+	return Y * scaleY;
 }

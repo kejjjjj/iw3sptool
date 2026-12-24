@@ -96,6 +96,26 @@ namespace TAS {
 		int targetFps = 0;
 	};
 
+	// what PM_Accelerate will work with this frame (see GetStrafeInfo)
+	struct StrafeInfo {
+		bool walking = false;      // ground acceleration (else air)
+		float speed = 0.f;         // horizontal speed going into PM_Accelerate (after friction)
+		float wishSpeed = 0.f;
+		float accel = 0.f;         // frametime * max(wishspeed, stopspeed) * accelerate
+		float velocityYaw = 0.f;   // degrees
+		float keyYaw = 0.f;        // wish direction relative to the view yaw, degrees
+		float velocity[2]{};       // horizontal velocity going into PM_Accelerate
+		float frametime = 0.f;     // seconds, the frametime accel was computed for
+		int rightmove = 0;         // after the sprint strafe scale
+	};
+
+	// the frametime that gains the most horizontal speed per millisecond (see ChooseFrametime)
+	struct FrametimeChoice {
+		int msec = 0;
+		float speedAfter = 0.f;
+		float gainPerMs = 0.f;
+	};
+
 	std::vector<CompiledCommand> Compile(const Script& script);
 
     class Player
@@ -110,10 +130,15 @@ namespace TAS {
 
         [[nodiscard]]
 		bool Active() const { return m_active; }
+		bool Started() const { return m_started; }
 
         void Update();
 
 		static std::optional<float> GetOptYaw(pmove_t* pm, const usercmd_s* cmd, const playerState_s* ps, int32_t fps);
+		// the cmd->angles[YAW] value (0..65535) GetOptYaw picks: set it directly, no rounding on the way
+		static std::optional<int> GetOptYawShort(pmove_t* pm, const usercmd_s* cmd, const playerState_s* ps, int32_t fps);
+		static std::optional<StrafeInfo> GetStrafeInfo(pmove_t* pm, const usercmd_s* cmd, const playerState_s* ps, int32_t fps);
+		static std::optional<FrametimeChoice> ChooseFrametime(const StrafeInfo& info, int32_t minMsec, int32_t maxMsec);
 		static void PredictPlayerState(playerState_s* ps, usercmd_s* cmd, const usercmd_s* oldCmd);
 		std::vector<fvec3> m_predictedPositions;
 

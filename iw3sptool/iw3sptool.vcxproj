@@ -36,7 +36,7 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
     <ConfigurationType>DynamicLibrary</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <WholeProgramOptimization>true</WholeProgramOptimization>
     <CharacterSet>MultiByte</CharacterSet>
     <EnableASAN>false</EnableASAN>
@@ -111,7 +111,9 @@
       <OptimizeReferences>true</OptimizeReferences>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <EnableUAC>false</EnableUAC>
-      <OutputFile>D:\Activision\CallOfDuty4\miles\$(TargetName).asi</OutputFile>
+      <!-- CoD4Dir = the root directory of the game. set it in iw3sptool.vcxproj.user to build straight into the game -->
+      <OutputFile Condition="'$(CoD4Dir)'!=''">$(CoD4Dir)\miles\$(TargetName).asi</OutputFile>
+      <OutputFile Condition="'$(CoD4Dir)'==''">$(OutDir)$(TargetName).asi</OutputFile>
       <AdditionalLibraryDirectories>$(DXSDK_DIR)/Lib/x86;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <AdditionalDependencies>Winmm.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
@@ -154,6 +156,7 @@
   <ItemGroup>
     <ClInclude Include="bg\bg_pmove.hpp" />
     <ClInclude Include="cg\cg_angles.hpp" />
+    <ClInclude Include="cg\cg_cgaz.hpp" />
     <ClInclude Include="cg\cg_hooks.hpp" />
     <ClInclude Include="cg\cg_init.hpp" />
     <ClInclude Include="cg\cg_local.hpp" />
@@ -167,6 +170,7 @@
     <ClInclude Include="cm\cm_entity.hpp" />
     <ClInclude Include="cm\cm_export.hpp" />
     <ClInclude Include="cm\cm_model.hpp" />
+    <ClInclude Include="cm\cm_patch.hpp" />
     <ClInclude Include="cm\cm_renderer.hpp" />
     <ClInclude Include="cm\cm_terrain.hpp" />
     <ClInclude Include="cm\cm_typedefs.hpp" />
@@ -194,9 +198,12 @@
     <ClInclude Include="r\r_active.hpp" />
     <ClInclude Include="r\r_debug.hpp" />
     <ClInclude Include="r\r_drawtools.hpp" />
+    <ClInclude Include="r\r_window.hpp" />
     <ClInclude Include="scr\scr.hpp" />
     <ClInclude Include="tas\json_helpers.hpp" />
     <ClInclude Include="tas\tas.hpp" />
+    <ClInclude Include="tas\tas_camera.hpp" />
+    <ClInclude Include="tas\tas_timer.hpp" />
     <ClInclude Include="typedefs.hpp" />
     <ClInclude Include="utils\engine.hpp" />
     <ClInclude Include="utils\errors.hpp" />
@@ -206,6 +213,7 @@
   <ItemGroup>
     <ClCompile Include="bg\bg_pmove.cpp" />
     <ClCompile Include="cg\cg_angles.cpp" />
+    <ClCompile Include="cg\cg_cgaz.cpp" />
     <ClCompile Include="cg\cg_hooks.cpp" />
     <ClCompile Include="cg\cg_init.cpp" />
     <ClCompile Include="cg\cg_view.cpp" />
@@ -216,6 +224,7 @@
     <ClCompile Include="cm\cm_entity.cpp" />
     <ClCompile Include="cm\cm_export.cpp" />
     <ClCompile Include="cm\cm_model.cpp" />
+    <ClCompile Include="cm\cm_patch.cpp" />
     <ClCompile Include="cm\cm_renderer.cpp" />
     <ClCompile Include="cm\cm_terrain.cpp" />
     <ClCompile Include="cm\cm_typedefs.cpp" />
@@ -253,9 +262,12 @@
     <ClCompile Include="r\r_active.cpp" />
     <ClCompile Include="r\r_debug.cpp" />
     <ClCompile Include="r\r_drawtools.cpp" />
+    <ClCompile Include="r\r_window.cpp" />
     <ClCompile Include="scr\scr.cpp" />
     <ClCompile Include="tas\json_helpers.cpp" />
     <ClCompile Include="tas\tas.cpp" />
+    <ClCompile Include="tas\tas_camera.cpp" />
+    <ClCompile Include="tas\tas_timer.cpp" />
     <ClCompile Include="utils\engine.cpp" />
     <ClCompile Include="utils\functions.cpp" />
   </ItemGroup>
